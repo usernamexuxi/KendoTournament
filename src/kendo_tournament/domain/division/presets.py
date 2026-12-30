@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from kendo_tournament.domain.division.category_table import DEFAULT_CATEGORY_TABLE, CategoryTable
@@ -75,6 +75,23 @@ def make_rules(
         used |= {rule.id for rule in made}
         rules += made
     return rules
+
+
+def refill_rules(existing: Sequence[DivisionRule], made: Sequence[DivisionRule]) -> list[DivisionRule]:
+    """「기준 채우기」를 다시 눌렀을 때의 기준. 있던 줄은 자리와 id 를 지키고, 없던 종별만 뒤에 더한다.
+
+    같은 종별이 두 줄이면 한 선수가 두 부문에 든다. 합칠 인원과 이름은 방금 고른 것을 따른다.
+    """
+    fresh = {_covers(rule): rule for rule in made}
+    kept = []
+    for rule in existing:
+        match = fresh.pop(_covers(rule), None)
+        kept.append(replace(rule, min_entries=match.min_entries, name=match.name) if match else rule)
+    return kept + list(fresh.values())
+
+
+def _covers(rule: DivisionRule) -> tuple:
+    return rule.event, rule.gender, rule.grade_from, rule.grade_to, rule.age_from, rule.age_to
 
 
 def level_title(grade_from: Grade, grade_to: Grade) -> str | None:

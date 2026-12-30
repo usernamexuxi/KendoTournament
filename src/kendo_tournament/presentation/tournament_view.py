@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QDate, Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -14,9 +16,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from kendo_tournament.application.tournament_session import TOURNAMENT_EXTENSION, TournamentSession
+from kendo_tournament.application.tournament_files import TOURNAMENT_EXTENSION, TournamentExists
+from kendo_tournament.application.tournament_session import TournamentSession
 from kendo_tournament.domain.ports import TournamentFileError
 from kendo_tournament.domain.tournament import Scope
+from kendo_tournament.presentation.existing_tournament import Existing, ask_existing
 from kendo_tournament.presentation.file_dialogs import open_file, save_file
 from kendo_tournament.presentation.widgets import button, button_row, page_layout, report_error
 
@@ -81,15 +85,28 @@ class TournamentView(QWidget):
         self.refresh()
 
     def _new(self) -> None:
-        name, ok = QInputDialog.getText(self, "새 대회", "대회 이름")
-        if ok:
-            self._session.new(name)
+        while True:
+            name, ok = QInputDialog.getText(self, "새 대회", "대회 이름")
+            if not ok:
+                return
+            try:
+                self._session.new(name)
+            except TournamentExists as existing:
+                choice = ask_existing(self, existing.path.stem)
+                if choice is Existing.RENAME:
+                    continue
+                if choice is Existing.OPEN:
+                    self._open_path(existing.path)
+                return
             self.tournament_replaced.emit()
+            return
 
     def _open(self) -> None:
         path = open_file(self, "대회 파일 열기", str(self._session.default_path().parent), FILE_FILTER)
-        if path is None:
-            return
+        if path is not None:
+            self._open_path(path)
+
+    def _open_path(self, path: Path) -> None:
         try:
             self._session.open(path)
         except (TournamentFileError, OSError) as error:

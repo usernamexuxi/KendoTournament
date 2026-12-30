@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime
@@ -20,6 +19,7 @@ from kendo_tournament.application.print_booklet import (
     set_print_order,
     toggle_page_break,
 )
+from kendo_tournament.application.tournament_files import TournamentExists, tournament_file, unused_file
 from kendo_tournament.domain.division.builder import DivisionResult
 from kendo_tournament.domain.division.category_table import CategoryTable
 from kendo_tournament.domain.division.editing import merge_rules, split_rules
@@ -32,9 +32,6 @@ from kendo_tournament.domain.model import Division, DivisionRule, Entry, Partici
 from kendo_tournament.domain.ports import BracketExporter, TournamentRepository
 from kendo_tournament.domain.tournament import Tournament
 from kendo_tournament.domain.written_form import WrittenForm, WrittenRoster, written_roster
-
-TOURNAMENT_EXTENSION = ".kendo"
-_UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|]+')
 
 
 class TournamentSession:
@@ -49,15 +46,22 @@ class TournamentSession:
         self.saved_at: datetime | None = None
 
     def new(self, name: str) -> None:
-        self.tournament = Tournament(name.strip() or "새 대회")
+        """새 대회를 시작한다. 같은 이름의 대회 파일이 있으면 아무것도 바꾸지 않고 TournamentExists."""
+        fresh = Tournament(name.strip() or "새 대회")
+        wanted = tournament_file(self._save_dir, fresh.name)
+        if wanted.exists():
+            raise TournamentExists(wanted)
+        self.tournament = fresh
         self.path = None
         self.last_division_result = None
+        self.excluded_labels = set()
         self._autosave()
 
     def open(self, path: Path) -> None:
         self.tournament = self._repository.load(path)
         self.path = path
         self.last_division_result = None
+        self.excluded_labels = set()
         self.saved_at = None
 
     def save_as(self, path: Path) -> None:
@@ -71,8 +75,9 @@ class TournamentSession:
         return self._save_dir
 
     def default_path(self) -> Path:
-        safe = _UNSAFE_FILENAME.sub("_", self.tournament.name).strip() or "대회"
-        return self._save_dir / f"{safe}{TOURNAMENT_EXTENSION}"
+        """대회 이름으로 지은 저장 자리. 아직 저장 전이면 이미 있는 파일을 피한다 — 자동 저장이 남의 대회를 덮어쓴다."""
+        wanted = tournament_file(self._save_dir, self.tournament.name)
+        return unused_file(wanted) if self.path is None else wanted
 
     def save_changes(self) -> None:
         """다른 모듈(책자 설정 등)이 대회를 고친 뒤 대회 파일에 남긴다."""
@@ -228,7 +233,9 @@ class TournamentSession:
         bracket = self._require(label)
         slots = recommend_insert_slots(bracket, entry, self.tournament.dojang_of)
         if not slots:
-            raise ValueError("빈 자리(부전승 자리)가 없어 끼워 넣을 수 없습니다. 「다시 추첨」을 써야 합니다.")
+            raise ValueError(
+                "빈 자리(부전승 자리)가 없어 끼워 넣을 수 없습니다. 「이 종별만 다시 짜기」를 누르면 새 선수까지 넣어 다시 뽑습니다."
+            )
         return self._replace_bracket(label, insert_entry(bracket, slots[0], entry))
 
     def set_title(self, label: str, title: str) -> Bracket:

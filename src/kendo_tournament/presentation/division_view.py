@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from kendo_tournament.application.tournament_session import TournamentSession
 from kendo_tournament.domain.division.age_bands import band_text, rule_age
 from kendo_tournament.domain.division.builder import DivisionResult
-from kendo_tournament.domain.division.presets import PresetChoice, make_rules
+from kendo_tournament.domain.division.presets import PresetChoice, make_rules, refill_rules
 from kendo_tournament.domain.division.unplaced import missing_rules
 from kendo_tournament.domain.model import DivisionRule
 from kendo_tournament.presentation.category_table_bar import CategoryTableBar
@@ -211,10 +211,16 @@ class DivisionView(QWidget):
         self._categories.show_table(self._session.tournament.categories)
 
     def _add_preset(self, choice: PresetChoice) -> None:
-        existing = [self._table.cellWidget(r, EVENT).property("rule_id") for r in range(self._table.rowCount())]
+        try:
+            existing = self._rules_in_table()
+        except ValueError as error:
+            report_error(self, error)
+            return
         tournament = self._session.tournament
         choice = replace(choice, categories=tournament.categories)
-        for rule in make_rules(choice, existing, tournament.teams, tournament.participants):
+        made = make_rules(choice, [rule.id for rule in existing], tournament.teams, tournament.participants)
+        self._table.setRowCount(0)
+        for rule in refill_rules(existing, made):
             self._append_row(rule)
         self._fit_columns()
         self._show_rule_count()

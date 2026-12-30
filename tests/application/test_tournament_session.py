@@ -1,5 +1,6 @@
 import pytest
 
+from kendo_tournament.application.tournament_files import TournamentExists
 from kendo_tournament.application.tournament_session import TournamentSession
 from kendo_tournament.domain.model import DivisionRule, Entry, Event, Gender, Grade
 from kendo_tournament.infrastructure.readers.registry import reader_for
@@ -62,7 +63,7 @@ def test_빈자리가_없으면_끼워넣기를_거절한다(tmp_path):
     s.set_rules(RULES)
     s.draw_missing()
     label = s.tournament.divisions[0].label
-    with pytest.raises(ValueError, match="다시 추첨"):
+    with pytest.raises(ValueError, match="이 종별만 다시 짜기"):
         s.insert(label, Entry("x", "새사람", "나관"))
 
 
@@ -177,3 +178,44 @@ def test_자동_저장하면_저장_시각을_시간대와_함께_남기고_파�
     assert s.saved_at is not None and s.saved_at.tzinfo is not None
     s.open(s.path)
     assert s.saved_at is None
+
+
+def test_같은_이름으로_새_대회를_만들면_예전_대회를_지키고_거절한다(tmp_path):
+    s = session(tmp_path)
+    s.new("회장기")
+    s.import_files([make_docx(tmp_path / "a.docx", "가관", rows(["가가", "나나"]))])
+    saved = s.path.read_bytes()
+
+    with pytest.raises(TournamentExists) as refused:
+        s.new(" 회장기 ")
+
+    assert refused.value.path == s.path
+    assert s.path.read_bytes() == saved
+    assert len(s.tournament.participants) == 2
+
+
+def test_이름을_안_정하고_쓰기_시작해도_예전_새_대회_파일을_덮어쓰지_않는다(tmp_path):
+    first = session(tmp_path)
+    first.import_files([make_docx(tmp_path / "a.docx", "가관", rows(["가가", "나나"]))])
+    saved = first.path.read_bytes()
+
+    second = session(tmp_path)
+    second.update_settings(name="다른 대회 준비")
+    third = session(tmp_path)
+    third.save_changes()
+
+    assert first.path.read_bytes() == saved
+    assert len({first.path, second.path, third.path}) == 3
+
+
+def test_앞_대회에서_인쇄를_뺀_종별이_다음_대회로_넘어가지_않는다(tmp_path):
+    s = session(tmp_path)
+    s.new("앞 대회")
+    first = s.path
+    s.excluded_labels.add("남자 초1~초6 개인전")
+    s.new("다음 대회")
+    assert s.excluded_labels == set()
+
+    s.excluded_labels.add("남자 초1~초6 개인전")
+    s.open(first)
+    assert s.excluded_labels == set()
