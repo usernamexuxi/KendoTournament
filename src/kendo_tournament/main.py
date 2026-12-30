@@ -14,8 +14,8 @@ from kendo_tournament.domain.ports import ExportError
 from kendo_tournament.infrastructure.assets.app_fonts import register_app_fonts
 from kendo_tournament.infrastructure.assets.cover_logo import CoverLogoFiles
 from kendo_tournament.infrastructure.assets.cover_photos import PackagedCoverPhotos
+from kendo_tournament.infrastructure.assets.manual_file import write_manual
 from kendo_tournament.infrastructure.assets.photo_reader import PhotoFiles
-from kendo_tournament.infrastructure.exporters.manual_pdf import write_manual
 from kendo_tournament.infrastructure.exporters.pdf_exporter import PdfExporter
 from kendo_tournament.infrastructure.inserts.cover_design import CoverDesignFiles
 from kendo_tournament.infrastructure.inserts.document_inserter import DocumentInserter

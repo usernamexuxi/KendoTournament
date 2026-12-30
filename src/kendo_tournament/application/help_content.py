@@ -1,6 +1,6 @@
-"""도움말 본문. 프로그램 안 「?」 창과 내려받는 사용설명서(PDF)가 같은 내용을 쓴다.
+"""프로그램 안 「?」 도움말 창의 본문. 내려받는 사용설명서(PDF)는 글이 따로 있다(scripts/easy_manual/text_*.py).
 
-한 줄에 한 가지만 쓴다(운영자: 「도움말 가독성 좋게」). 단추·칸 이름은 「 」로 감싸면 두 출력 모두 굵게 보인다.
+한 줄에 한 가지만 쓴다(운영자: 「도움말 가독성 좋게」). 단추·칸 이름은 「 」로 감싸면 굵게 보인다.
 """
 
 from __future__ import annotations
@@ -24,14 +24,6 @@ class HelpSection:
 
 
 MANUAL_TITLE = "검도 대진표 프로그램 사용설명서"
-
-# 설명서 PDF 에서 단계마다 맨 위에 싣는 화면 그림(assets/manual). 그림은 scripts/make_manual_shots.py 가 만든다.
-STEP_PICTURES: tuple[str, ...] = tuple(f"step{number}.png" for number in range(1, 7))
-SECTION_PICTURES: dict[str, str] = dict(
-    zip(
-        ("① 대회 정보", "② 선수 명단", "③ 종별 나누기", "④ 대진 짜기", "⑤ 인쇄 순서", "⑥ 책자 만들기"), STEP_PICTURES, strict=True
-    )
-)
 
 SECTIONS: tuple[HelpSection, ...] = (
     HelpSection(

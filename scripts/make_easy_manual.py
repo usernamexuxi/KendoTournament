@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -13,9 +14,12 @@ from easy_manual.book import BOOK_TITLE, write_book
 from easy_manual.shots import take_all
 from easy_manual.stage import MARKS_FILE
 
+from kendo_tournament.infrastructure.assets.manual_file import MANUAL_FILE
+
 ROOT = Path(__file__).resolve().parents[1]
 FORMS = ROOT / "test_file" / "광명"
 PICTURES = ROOT / "build" / "easy_manual"
+# GitHub 에서 바로 받는 사본. 프로그램의 「사용설명서 내려받기」는 MANUAL_FILE 을 내준다.
 TARGET = ROOT / "docs" / f"검도대진표 {BOOK_TITLE}.pdf"
 
 
@@ -30,6 +34,7 @@ def main() -> int:
         print("지난번 그림이 없습니다. --text-only 없이 돌리세요.", file=sys.stderr)
         return 1
     pages = write_book(PICTURES, TARGET)
+    shutil.copyfile(TARGET, MANUAL_FILE)
     print(f"{TARGET} ({pages}쪽, {TARGET.stat().st_size / 1_000_000:.1f}MB)")
     return 0
 
